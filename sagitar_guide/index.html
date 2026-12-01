@@ -96,6 +96,12 @@
   <div class="row"><button id="noteOk" class="main">保存</button><button id="noteCancel">取消</button></div>
 </dialog>
 
+<dialog id="dlgResume">
+  <h2>检测到未完成的会话</h2>
+  <p>上次在浏览器中断(例如刷新页面)。可以续接原会话继续从断点开始,也可以新开会话。</p>
+  <div class="row"><button class="main" id="btnResume">续接上次会话</button><button id="btnNewSession">新开会话</button></div>
+</dialog>
+
 <dialog id="dlgDone">
   <h2>全部步骤已完成</h2>
   <p id="doneSummary"></p>
@@ -278,8 +284,12 @@ function endStep(auto) {
   beep(520, 250); say("好,结束");
   advance();
 }
+function saveProgress(nextIdx) {
+  if (!session) return;
+  try { localStorage.setItem("sg_" + session, JSON.stringify({idx: nextIdx, status})); } catch (e) {}
+}
 function advance() {
-  localStorage.setItem("sg_" + session, JSON.stringify({idx: idx + 1, status}));
+  saveProgress(idx + 1);
   if (idx + 1 >= STEPS.length) { finish(); return; }
   idx++;
   phase = "rest"; restEnd = performance.now() + (CFG.rest_seconds || 5) * 1000;
@@ -299,7 +309,7 @@ function skipStep() {
 }
 function prevStep() {
   if (phase !== "ready" || idx === 0) return;
-  idx--; status[idx] = ""; emit("step_redo", {}); phase = "ready"; setTimer("重做:准备好后点开始", "", 0); renderStage();
+  idx--; status[idx] = ""; emit("step_redo", {}); saveProgress(idx); phase = "ready"; setTimer("重做:准备好后点开始", "", 0); renderStage();
 }
 function cancelStep() {
   if (phase !== "run") return;
@@ -319,10 +329,44 @@ async function init() {
     STEPS.forEach(() => status.push(""));
   } catch (e) { $("title").textContent = "无法载入步骤文件"; setNet(false); return; }
   renderList();
-  $("title").textContent = "请先完成开始前确认";
-  $("dlgPre").showModal();
+  // 刷新恢复:若上次会话的 id 与进度仍在 localStorage 中,则续接该会话
+  const lastSid = localStorage.getItem("sg_last");
+  const saved = lastSid ? localStorage.getItem("sg_" + lastSid) : null;
+  if (saved) {
+    try {
+      const st = JSON.parse(saved);
+      if (Number.isInteger(st.idx) && st.idx >= 0 && st.idx < STEPS.length && Array.isArray(st.status)) {
+        resumeSid = lastSid;
+        resumeIdx = st.idx;
+        st.status.forEach((v, i) => { if (i < status.length) status[i] = v; });
+      }
+    } catch (e) {}
+  }
+  $("title").textContent = resumeSid ? "检测到未完成的会话,是否续接?" : "请先完成开始前确认";
+  if (resumeSid) {
+    $("dlgResume").showModal();
+  } else {
+    $("dlgPre").showModal();
+  }
   syncClock();
 }
+let resumeSid = null, resumeIdx = 0;
+$("btnResume").addEventListener("click", () => {
+  $("dlgResume").close();
+  session = resumeSid;
+  idx = resumeIdx;
+  $("pSess").textContent = "会话:" + session + "(续接)"; $("pSess").className = "pill ok";
+  localStorage.setItem("sg_last", session);
+  emit("session_resume", {idx});
+  phase = "rest"; restEnd = performance.now() + 3000; renderStage();
+  wakeOn();
+  tickTimer = setInterval(tick, 100);
+});
+$("btnNewSession").addEventListener("click", () => {
+  $("dlgResume").close();
+  resumeSid = null; status.fill("");
+  $("dlgPre").showModal();
+});
 const pres = () => [...document.querySelectorAll(".pre")];
 pres().forEach(c => c.addEventListener("change", () => { $("btnPreOk").disabled = !pres().every(x => x.checked); }));
 $("btnPreOk").addEventListener("click", async () => {
@@ -333,6 +377,7 @@ $("btnPreOk").addEventListener("click", async () => {
     session = r.session;
   } catch (e) { $("syncInfo").textContent = "创建会话失败,请检查服务端"; $("btnPreOk").disabled = false; return; }
   $("pSess").textContent = "会话:" + session; $("pSess").className = "pill ok";
+  localStorage.setItem("sg_last", session);
   emit("preflight_ok", {});
   $("dlgPre").close(); wakeOn();
   beep(1, 1); say("开始引导");     // 在用户点击内唤醒音频和语音

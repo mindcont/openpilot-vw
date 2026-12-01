@@ -30,7 +30,7 @@ LOGDIR = os.path.join(HERE, "logs")
 BOOT = getattr(time, "CLOCK_BOOTTIME", None)
 SESSION_RE = re.compile(r"^[0-9A-Za-z_-]{1,64}$")
 EVENTS = {"preflight_ok", "step_start", "step_end", "step_skip", "step_cancel",
-          "step_redo", "note", "session_end"}
+          "step_redo", "note", "session_end", "session_resume"}
 MAX_BODY = 64 * 1024
 LOCK = threading.Lock()
 SEQ = {}
