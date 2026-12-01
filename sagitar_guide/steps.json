@@ -9,8 +9,7 @@
     {"id": "P4", "name": "刹车", "state": "点火 ON,发动机未启动", "safety": ""},
     {"id": "P5", "name": "电子手刹", "state": "点火 ON,发动机未启动", "safety": "释放手刹后车辆必须一直踩住刹车,并保持 P 挡。"},
     {"id": "P6", "name": "启动发动机", "state": "发动机运转", "safety": "确认 P 挡、脚踩刹车、手刹拉起,周围通风。"},
-    {"id": "P7", "name": "油门(P 挡)", "state": "发动机运转", "safety": "只在 P 挡原地轻踩,每次不超过 3 秒。"},
-    {"id": "P8", "name": "空调", "state": "发动机运转", "safety": ""},
+        {"id": "P8", "name": "空调", "state": "发动机运转", "safety": ""},
     {"id": "P9", "name": "换挡", "state": "发动机运转", "safety": "全程脚踩刹车,手刹拉起,车前后无障碍物。"},
     {"id": "P10", "name": "方向盘", "state": "发动机运转,P 挡", "safety": "原地打方向,动作缓慢,不要在打满位置长时间硬顶。"},
     {"id": "P11", "name": "熄火与再启动", "state": "", "safety": ""}
@@ -44,8 +43,6 @@
     {"id": "p6_start", "phase": "P6", "title": "启动发动机", "action": "确认 P 挡、脚踩刹车、手刹拉起,按启动键启动发动机。发动机稳定后按结束。", "seconds": 8, "auto_end": false, "targets": "Motor_14、Motor_12、Klemmen_Status_01、BEM_05"},
     {"id": "p6_idle", "phase": "P6", "title": "怠速 30 秒", "action": "双脚离开踏板,保持怠速 30 秒。", "seconds": 30, "auto_end": true, "targets": "BEM_05(发电机目标电压/功率)、Motor_12 转速"},
 
-    {"id": "p7_30", "phase": "P7", "title": "油门:约 30%", "action": "P 挡,缓慢踩油门到约 30% 行程,保持 3 秒后缓慢松开。", "seconds": 3, "auto_end": true, "targets": "Motor_04、OBD_01.OBD_Abs_Pedal_Pos、Motor_12 转速"},
-    {"id": "p7_60", "phase": "P7", "title": "油门:约 60%", "action": "P 挡,缓慢踩油门到约 60% 行程,保持 3 秒后缓慢松开。", "seconds": 3, "auto_end": true, "targets": "同上"},
 
     {"id": "p8_ac_on", "phase": "P8", "title": "空调 A/C 打开", "action": "风量调到中档,按下 A/C 键打开压缩机,保持 15 秒。", "seconds": 15, "auto_end": true, "targets": "Klima_11.KL_Last_Kompr、Motor_07"},
     {"id": "p8_ac_off", "phase": "P8", "title": "空调 A/C 关闭", "action": "按 A/C 键关闭压缩机,保持 15 秒。", "seconds": 15, "auto_end": true, "targets": "同上"},
