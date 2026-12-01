@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "rest_seconds": 5,
+  "phases": [
+    {"id": "P0", "name": "准备与同步", "state": "点火 ON,发动机未启动", "safety": "车辆停稳在平地,拉起电子手刹,P 挡。"},
+    {"id": "P1", "name": "灯光", "state": "点火 ON,发动机未启动", "safety": ""},
+    {"id": "P2", "name": "车门与后备箱", "state": "点火 ON,发动机未启动", "safety": "开门前注意周围车辆和行人。"},
+    {"id": "P3", "name": "安全带", "state": "点火 ON,发动机未启动", "safety": ""},
+    {"id": "P4", "name": "刹车", "state": "点火 ON,发动机未启动", "safety": ""},
+    {"id": "P5", "name": "电子手刹", "state": "点火 ON,发动机未启动", "safety": "释放手刹后车辆必须一直踩住刹车,并保持 P 挡。"},
+    {"id": "P6", "name": "启动发动机", "state": "发动机运转", "safety": "确认 P 挡、脚踩刹车、手刹拉起,周围通风。"},
+    {"id": "P7", "name": "油门(P 挡)", "state": "发动机运转", "safety": "只在 P 挡原地轻踩,每次不超过 3 秒。"},
+    {"id": "P8", "name": "空调", "state": "发动机运转", "safety": ""},
+    {"id": "P9", "name": "换挡", "state": "发动机运转", "safety": "全程脚踩刹车,手刹拉起,车前后无障碍物。"},
+    {"id": "P10", "name": "方向盘", "state": "发动机运转,P 挡", "safety": "原地打方向,动作缓慢,不要在打满位置长时间硬顶。"},
+    {"id": "P11", "name": "熄火与再启动", "state": "", "safety": ""}
+  ],
+  "steps": [
+    {"id": "p0_baseline", "phase": "P0", "title": "基线:什么都不动", "action": "点火开关到 ON(不启动发动机),双手离开方向盘,双脚离开踏板,保持不动。", "seconds": 30, "auto_end": true, "targets": "全部报文的静止基线"},
+    {"id": "p0_sync_start", "phase": "P0", "title": "同步标记:踩一下刹车", "action": "脚踩刹车,保持约 1 秒,然后松开。这是日志起点的同步标记。", "seconds": 1, "auto_end": false, "targets": "ESP_05.ESP_Fahrer_bremst、Motor_14.MO_BLS、Licht_hinten_01.LH_Bremslicht_H_aktiv"},
+
+    {"id": "p1_left", "phase": "P1", "title": "左转向灯", "action": "拨杆向下,打开左转向灯,保持 5 秒后关闭。", "seconds": 5, "auto_end": true, "targets": "Blinkmodi_02、Licht_Anf_01、Licht_hinten_01"},
+    {"id": "p1_right", "phase": "P1", "title": "右转向灯", "action": "拨杆向上,打开右转向灯,保持 5 秒后关闭。", "seconds": 5, "auto_end": true, "targets": "Blinkmodi_02、Licht_Anf_01、Licht_hinten_01"},
+    {"id": "p1_hazard", "phase": "P1", "title": "双闪", "action": "按下危险警告灯按钮,保持 5 秒后再按一次关闭。", "seconds": 5, "auto_end": true, "targets": "Blinkmodi_02、Licht_Anf_01"},
+    {"id": "p1_low", "phase": "P1", "title": "近光灯", "action": "灯光旋钮转到近光档,保持 5 秒后转回原位。", "seconds": 5, "auto_end": true, "targets": "Licht_Anf_01.BCM1_Abblendlicht_Anf、Dimmung_01"},
+    {"id": "p1_high", "phase": "P1", "title": "远光灯", "action": "在近光开启的前提下,推杆打开远光灯,保持 5 秒,再关闭远光和近光。", "seconds": 5, "auto_end": true, "targets": "Licht_Anf_01、Kombi_01 远光指示"},
+
+    {"id": "p2_fl", "phase": "P2", "title": "左前门", "action": "按开始后:打开左前门,保持 3 秒,再关上。关好后按结束。", "seconds": 8, "auto_end": false, "targets": "Gateway_72、Systeminfo_01、车门状态位"},
+    {"id": "p2_fr", "phase": "P2", "title": "右前门", "action": "按开始后:打开右前门,保持 3 秒,再关上。关好后按结束。", "seconds": 8, "auto_end": false, "targets": "同上"},
+    {"id": "p2_rl", "phase": "P2", "title": "左后门", "action": "按开始后:打开左后门,保持 3 秒,再关上。关好后按结束。", "seconds": 8, "auto_end": false, "targets": "同上"},
+    {"id": "p2_rr", "phase": "P2", "title": "右后门", "action": "按开始后:打开右后门,保持 3 秒,再关上。关好后按结束。", "seconds": 8, "auto_end": false, "targets": "同上"},
+    {"id": "p2_trunk", "phase": "P2", "title": "后备箱", "action": "按开始后:打开后备箱,保持 3 秒,再关上。关好后按结束。", "seconds": 8, "auto_end": false, "targets": "同上"},
+
+    {"id": "p3_driver", "phase": "P3", "title": "主驾安全带", "action": "解开主驾安全带,保持 5 秒,再扣上。", "seconds": 5, "auto_end": false, "targets": "Airbag_02.AB_Gurtschloss_FA、Airbag_01.AB_Gurtwarn_VF"},
+    {"id": "p3_pass", "phase": "P3", "title": "副驾安全带", "action": "解开副驾安全带,保持 5 秒,再扣上(副驾无人也可以操作)。", "seconds": 5, "auto_end": false, "targets": "Airbag_02.AB_Gurtschloss_BF"},
+
+    {"id": "p4_light", "phase": "P4", "title": "刹车:轻踩", "action": "轻踩刹车(刚亮刹车灯即可),保持 3 秒后松开。", "seconds": 3, "auto_end": true, "targets": "ESP_05.ESP_Bremsdruck、Licht_hinten_01"},
+    {"id": "p4_medium", "phase": "P4", "title": "刹车:中踩", "action": "中等力度踩刹车,保持 3 秒后松开。", "seconds": 3, "auto_end": true, "targets": "ESP_05.ESP_Bremsdruck"},
+    {"id": "p4_hard", "phase": "P4", "title": "刹车:重踩", "action": "用力踩刹车到底,保持 3 秒后松开。", "seconds": 3, "auto_end": true, "targets": "ESP_05.ESP_Bremsdruck、ESP_BKV_Unterdruck"},
+
+    {"id": "p5_epb1", "phase": "P5", "title": "手刹:释放再拉起(第 1 次)", "action": "踩住刹车,按下 EPB 开关释放手刹,保持 3 秒,再拉起手刹。拉好后按结束。", "seconds": 12, "auto_end": false, "targets": "EPB_01(0x104)"},
+    {"id": "p5_epb2", "phase": "P5", "title": "手刹:释放再拉起(第 2 次)", "action": "踩住刹车,按下 EPB 开关释放手刹,保持 3 秒,再拉起手刹。拉好后按结束。", "seconds": 12, "auto_end": false, "targets": "EPB_01(0x104)"},
+
+    {"id": "p6_start", "phase": "P6", "title": "启动发动机", "action": "确认 P 挡、脚踩刹车、手刹拉起,按启动键启动发动机。发动机稳定后按结束。", "seconds": 8, "auto_end": false, "targets": "Motor_14、Motor_12、Klemmen_Status_01、BEM_05"},
+    {"id": "p6_idle", "phase": "P6", "title": "怠速 30 秒", "action": "双脚离开踏板,保持怠速 30 秒。", "seconds": 30, "auto_end": true, "targets": "BEM_05(发电机目标电压/功率)、Motor_12 转速"},
+
+    {"id": "p7_30", "phase": "P7", "title": "油门:约 30%", "action": "P 挡,缓慢踩油门到约 30% 行程,保持 3 秒后缓慢松开。", "seconds": 3, "auto_end": true, "targets": "Motor_04、OBD_01.OBD_Abs_Pedal_Pos、Motor_12 转速"},
+    {"id": "p7_60", "phase": "P7", "title": "油门:约 60%", "action": "P 挡,缓慢踩油门到约 60% 行程,保持 3 秒后缓慢松开。", "seconds": 3, "auto_end": true, "targets": "同上"},
+
+    {"id": "p8_ac_on", "phase": "P8", "title": "空调 A/C 打开", "action": "风量调到中档,按下 A/C 键打开压缩机,保持 15 秒。", "seconds": 15, "auto_end": true, "targets": "Klima_11.KL_Last_Kompr、Motor_07"},
+    {"id": "p8_ac_off", "phase": "P8", "title": "空调 A/C 关闭", "action": "按 A/C 键关闭压缩机,保持 15 秒。", "seconds": 15, "auto_end": true, "targets": "同上"},
+
+    {"id": "p9_r", "phase": "P9", "title": "换挡:P → R", "action": "脚踩刹车,从 P 挂到 R,保持 5 秒。", "seconds": 5, "auto_end": true, "targets": "Getriebe_11.GE_Fahrstufe、Waehlhebel_03、Gateway_73"},
+    {"id": "p9_n1", "phase": "P9", "title": "换挡:R → N", "action": "脚踩刹车,从 R 挂到 N,保持 5 秒。", "seconds": 5, "auto_end": true, "targets": "同上"},
+    {"id": "p9_d", "phase": "P9", "title": "换挡:N → D", "action": "脚踩刹车,从 N 挂到 D,保持 5 秒(不要松刹车)。", "seconds": 5, "auto_end": true, "targets": "同上"},
+    {"id": "p9_n2", "phase": "P9", "title": "换挡:D → N", "action": "脚踩刹车,从 D 挂到 N,保持 5 秒。", "seconds": 5, "auto_end": true, "targets": "同上"},
+    {"id": "p9_p", "phase": "P9", "title": "换挡:N → P", "action": "脚踩刹车,从 N 挂回 P,保持 5 秒。", "seconds": 5, "auto_end": true, "targets": "同上"},
+
+    {"id": "p10_left", "phase": "P10", "title": "方向盘:向左打满", "action": "P 挡,脚踩刹车,缓慢向左打到底,停 2 秒,缓慢回正。回正后按结束。", "seconds": 12, "auto_end": false, "targets": "LWI_01、LH_EPS_03、Charisma_01"},
+    {"id": "p10_right", "phase": "P10", "title": "方向盘:向右打满", "action": "P 挡,脚踩刹车,缓慢向右打到底,停 2 秒,缓慢回正。回正后按结束。", "seconds": 12, "auto_end": false, "targets": "同上"},
+    {"id": "p10_wiggle", "phase": "P10", "title": "方向盘:左右小幅快速摆动", "action": "P 挡,脚踩刹车,左右各约 90° 快速摆动 3 个来回,然后回正。回正后按结束。", "seconds": 8, "auto_end": false, "targets": "LWI_01、0x178、0x177 等疑似转向相关报文"},
+
+    {"id": "p11_off", "phase": "P11", "title": "熄火", "action": "P 挡,按启动键熄火,保持不动 15 秒(观察总线休眠前的行为)。", "seconds": 15, "auto_end": true, "targets": "Klemmen_Status_01、Motor_14、BEM_05、NM 报文"},
+    {"id": "p11_restart", "phase": "P11", "title": "再次启动并怠速", "action": "脚踩刹车,按启动键再次启动发动机,发动机稳定后保持怠速 30 秒。", "seconds": 40, "auto_end": false, "targets": "BEM_05、Motor_14(第二次启动样本)"},
+    {"id": "p11_sync_end", "phase": "P11", "title": "同步标记:再踩一下刹车", "action": "脚踩刹车,保持约 1 秒,然后松开。这是日志终点的同步标记,做完后即可停止采集。", "seconds": 1, "auto_end": false, "targets": "同 p0_sync_start"}
+  ]
+}

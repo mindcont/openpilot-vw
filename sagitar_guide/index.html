@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>速腾 CAN 静止操作引导</title>
+<style>
+  :root { --bg:#10151c; --fg:#f2f5f8; --mut:#9fb0c0; --card:#1b2430; --ok:#2fbf71; --warn:#f0b429; --bad:#e5534b; --acc:#3d8bfd; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:18px/1.5 system-ui,"Microsoft YaHei",sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; padding:10px 16px; background:#0b0f14; border-bottom:1px solid #2a3544; }
+  header h1 { font-size:18px; margin:0; flex:1 1 auto; }
+  .pill { padding:2px 10px; border-radius:999px; background:#2a3544; font-size:14px; }
+  .pill.ok { background:#1d4d33; } .pill.bad { background:#5a2320; }
+  main { display:grid; grid-template-columns: minmax(0,2fr) minmax(220px,1fr); gap:16px; padding:16px; }
+  @media (max-width:800px){ main { grid-template-columns:1fr; } }
+  .card { background:var(--card); border-radius:12px; padding:16px; }
+  .phase { color:var(--mut); font-size:15px; }
+  .title { font-size:28px; font-weight:700; margin:4px 0 8px; }
+  .action { font-size:22px; margin:8px 0; }
+  .safety { margin:8px 0; padding:8px 12px; border-left:4px solid var(--warn); background:#2b2412; font-size:16px; }
+  .meta { color:var(--mut); font-size:14px; margin-top:8px; }
+  .timer { font-size:56px; font-weight:700; font-variant-numeric:tabular-nums; margin:8px 0; }
+  .timer.rest { color:var(--warn); } .timer.run { color:var(--ok); }
+  .bar { height:10px; background:#2a3544; border-radius:5px; overflow:hidden; }
+  .bar > i { display:block; height:100%; width:0; background:var(--acc); }
+  .row { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+  button { font:inherit; border:0; border-radius:10px; padding:12px 18px; background:#2a3544; color:var(--fg); cursor:pointer; min-height:48px; }
+  button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+  button.main { flex:1 1 100%; font-size:28px; min-height:84px; background:var(--acc); font-weight:700; }
+  button.main.run { background:var(--ok); } button.main.rest { background:#7a5b10; }
+  button[disabled] { opacity:.4; cursor:not-allowed; }
+  ol { margin:0; padding:0; list-style:none; max-height:70vh; overflow:auto; }
+  li { padding:4px 8px; border-radius:6px; font-size:15px; color:var(--mut); display:flex; gap:8px; }
+  li.ph { color:var(--fg); font-weight:700; margin-top:8px; padding-left:0; }
+  li.cur { background:#22405f; color:#fff; }
+  li.done { color:#6fcf97; } li.skip { color:#f0b429; text-decoration:line-through; }
+  label.opt { display:flex; gap:6px; align-items:center; font-size:15px; color:var(--mut); }
+  dialog { background:var(--card); color:var(--fg); border:1px solid #3a4658; border-radius:12px; max-width:640px; width:92vw; }
+  dialog::backdrop { background:rgba(0,0,0,.7); }
+  dialog li { color:var(--fg); font-size:17px; display:block; }
+  input[type=text], textarea { width:100%; font:inherit; padding:8px; border-radius:8px; border:1px solid #3a4658; background:#0f141b; color:var(--fg); }
+  .sr { position:absolute; left:-9999px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>速腾 CAN 静止操作引导</h1>
+  <span class="pill" id="pNet">服务端:连接中</span>
+  <span class="pill" id="pSess">会话:未开始</span>
+  <span class="pill" id="pQueue">待发送:0</span>
+  <label class="opt"><input type="checkbox" id="optSound" checked> 提示音</label>
+  <label class="opt"><input type="checkbox" id="optSpeech" checked> 语音播报</label>
+</header>
+
+<main>
+  <section class="card" aria-live="polite" id="stage">
+    <div class="phase" id="phase"></div>
+    <div class="title" id="title">载入中…</div>
+    <div class="action" id="action"></div>
+    <div class="safety" id="safety" hidden></div>
+    <div class="timer" id="timer">--</div>
+    <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
+    <div class="meta" id="meta"></div>
+    <div class="row">
+      <button class="main" id="btnMain" disabled>开始</button>
+      <button id="btnPrev" disabled>上一步(重做)</button>
+      <button id="btnSkip" disabled>跳过本步</button>
+      <button id="btnCancel" disabled>取消本次</button>
+      <button id="btnNote" disabled>备注</button>
+    </div>
+    <p class="meta">快捷键:空格 = 主按钮。需要自动结束的步骤倒计时到 0 会自动记结束并提示;手动步骤请在完成后自己按"结束"。</p>
+  </section>
+
+  <aside class="card">
+    <strong>步骤列表</strong>
+    <ol id="list" aria-label="步骤列表"></ol>
+  </aside>
+</main>
+
+<dialog id="dlgPre">
+  <h2>开始前确认</h2>
+  <ul>
+    <li><label><input type="checkbox" class="pre"> 车辆停在平坦、空旷、通风良好的地方,P 挡,电子手刹已拉起。</label></li>
+    <li><label><input type="checkbox" class="pre"> 在 wio 上已经开始采集 CAN(Panda CSV 或 cabana_live_stream),并且数据在写入。</label></li>
+    <li><label><input type="checkbox" class="pre"> 我知道本工具只记录操作的时间点,不会向车辆发送任何报文,也不会控制车辆。</label></li>
+    <li><label><input type="checkbox" class="pre"> 全程不开车、不挂挡行驶。</label></li>
+  </ul>
+  <p class="meta">时间同步:<span id="syncInfo">测量中…</span></p>
+  <div class="row"><button class="main" id="btnPreOk" disabled>全部确认,开始引导</button></div>
+</dialog>
+
+<dialog id="dlgNote">
+  <h2>备注</h2>
+  <textarea id="noteText" rows="4" placeholder="例如:这一步操作有偏差、遇到异常现象…"></textarea>
+  <div class="row"><button id="noteOk" class="main">保存</button><button id="noteCancel">取消</button></div>
+</dialog>
+
+<dialog id="dlgDone">
+  <h2>全部步骤已完成</h2>
+  <p id="doneSummary"></p>
+  <p>下一步:先在 wio 上停止采集,再把采集文件和本次会话日志发给我分析。</p>
+  <div class="row"><button id="doneClose" class="main">关闭</button></div>
+</dialog>
+
+<script>
+"use strict";
+const qs = new URLSearchParams(location.search);
+const TOKEN = qs.get("t") || "";
+const q = (p) => TOKEN ? p + (p.includes("?") ? "&" : "?") + "t=" + encodeURIComponent(TOKEN) : p;
+const $ = (id) => document.getElementById(id);
+
+let CFG = null, STEPS = [], PHASES = {};
+let session = null, offsetMs = null, idx = 0, phase = "init";   // init|ready|run|rest|done
+let startPerf = 0, restEnd = 0, tickTimer = null, wakeLock = null;
+const status = [];            // 每步: "", "done", "skip"
+const outbox = [];
+let sending = false;
+
+/* ---------- 网络与事件队列 ---------- */
+async function postJSON(path, body) {
+  const r = await fetch(q(path), {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+function emit(event, extra) {
+  const s = STEPS[idx] || {};
+  outbox.push({session, event, step_id: s.id || "", idx, client_ms: Date.now(), offset_ms: offsetMs, ...extra});
+  flush();
+}
+async function flush() {
+  if (sending) return;
+  sending = true;
+  try {
+    while (outbox.length) {
+      await postJSON("/api/event", outbox[0]);
+      outbox.shift();
+      setNet(true);
+      $("pQueue").textContent = "待发送:" + outbox.length;
+    }
+  } catch (e) {
+    setNet(false);
+    setTimeout(flush, 3000);
+  } finally {
+    sending = false;
+    $("pQueue").textContent = "待发送:" + outbox.length;
+  }
+}
+function setNet(ok) {
+  const p = $("pNet");
+  p.textContent = ok ? "服务端:正常" : "服务端:断开(自动重试)";
+  p.className = "pill " + (ok ? "ok" : "bad");
+}
+
+/* 测量客户端与服务端的墙钟偏移(取往返最短的一次) */
+async function syncClock() {
+  let best = null;
+  for (let i = 0; i < 8; i++) {
+    const t0 = Date.now();
+    try {
+      const r = await (await fetch(q("/api/clock"), {cache: "no-store"})).json();
+      const t1 = Date.now();
+      const rtt = t1 - t0;
+      const off = r.wall_ns / 1e6 - (t0 + rtt / 2);
+      if (!best || rtt < best.rtt) best = {rtt, off};
+    } catch (e) {}
+    await new Promise(r => setTimeout(r, 120));
+  }
+  if (best) {
+    offsetMs = best.off;
+    $("syncInfo").textContent = "本机与 wio 时钟偏差约 " + best.off.toFixed(0) + " ms,往返 " + best.rtt + " ms";
+    setNet(true);
+  } else {
+    $("syncInfo").textContent = "无法连接服务端";
+    setNet(false);
+  }
+}
+
+/* ---------- 声音与语音 ---------- */
+let actx = null;
+function beep(freq, ms) {
+  if (!$("optSound").checked) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = freq; g.gain.value = 0.15;
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + ms / 1000);
+  } catch (e) {}
+}
+function say(t) {
+  if (!$("optSpeech").checked || !("speechSynthesis" in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t); u.lang = "zh-CN"; u.rate = 1.05;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+/* ---------- 渲染 ---------- */
+function renderList() {
+  const ol = $("list"); ol.textContent = "";
+  let last = "";
+  STEPS.forEach((s, i) => {
+    if (s.phase !== last) {
+      last = s.phase;
+      const h = document.createElement("li"); h.className = "ph";
+      h.textContent = s.phase + " " + (PHASES[s.phase]?.name || ""); ol.appendChild(h);
+    }
+    const li = document.createElement("li");
+    li.textContent = s.title;
+    if (i === idx && phase !== "done") { li.className = "cur"; li.setAttribute("aria-current", "step"); }
+    else if (status[i] === "done") li.className = "done";
+    else if (status[i] === "skip") li.className = "skip";
+    ol.appendChild(li);
+  });
+  const cur = ol.querySelector(".cur"); if (cur) cur.scrollIntoView({block: "nearest"});
+}
+function renderStage() {
+  const s = STEPS[idx];
+  const m = $("btnMain");
+  $("btnPrev").disabled = !(phase === "ready" && idx > 0);
+  $("btnSkip").disabled = phase !== "ready";
+  $("btnCancel").disabled = phase !== "run";
+  $("btnNote").disabled = !session;
+  if (phase === "done") { $("title").textContent = "完成"; $("action").textContent = ""; m.disabled = true; return; }
+  const p = PHASES[s.phase] || {};
+  $("phase").textContent = `第 ${idx + 1}/${STEPS.length} 步 · ${s.phase} ${p.name || ""} · 车辆状态:${p.state || "-"}`;
+  $("title").textContent = s.title;
+  $("action").textContent = s.action;
+  const sf = $("safety"); sf.hidden = !p.safety; sf.textContent = p.safety ? "安全提示:" + p.safety : "";
+  $("meta").textContent = s.targets ? "用来分析:" + s.targets : "";
+  m.className = "main " + (phase === "run" ? "run" : phase === "rest" ? "rest" : "");
+  m.disabled = false;
+  m.textContent = phase === "run" ? "结束(完成了)" : phase === "rest" ? "跳过休息,直接准备" : "开始这一步";
+  renderList();
+}
+function setTimer(txt, cls, pct) {
+  const t = $("timer"); t.textContent = txt; t.className = "timer " + (cls || "");
+  $("barFill").style.width = Math.max(0, Math.min(100, pct)) + "%";
+}
+
+/* ---------- 状态机 ---------- */
+function tick() {
+  const s = STEPS[idx];
+  if (phase === "run") {
+    const el = (performance.now() - startPerf) / 1000;
+    const tgt = s.seconds || 0;
+    setTimer(el.toFixed(1) + " s" + (tgt ? " / " + tgt + " s" : ""), "run", tgt ? el / tgt * 100 : 0);
+    if (s.auto_end && el >= tgt) endStep(true);
+  } else if (phase === "rest") {
+    const left = Math.max(0, (restEnd - performance.now()) / 1000);
+    setTimer("休息 " + left.toFixed(0) + " s", "rest", (1 - left / (CFG.rest_seconds || 5)) * 100);
+    if (left <= 0) enterReady();
+  }
+}
+function enterReady() {
+  phase = "ready";
+  setTimer("准备好后点开始", "", 0);
+  renderStage();
+  const s = STEPS[idx];
+  beep(660, 120);
+  say(s.title + "。" + s.action);
+}
+function startStep() {
+  if (phase === "rest") { enterReady(); return; }
+  if (phase !== "ready") return;
+  phase = "run"; startPerf = performance.now();
+  emit("step_start", {});
+  beep(880, 150); say("开始");
+  renderStage();
+}
+function endStep(auto) {
+  if (phase !== "run") return;
+  emit("step_end", {auto: !!auto});
+  status[idx] = "done";
+  beep(520, 250); say("好,结束");
+  advance();
+}
+function advance() {
+  localStorage.setItem("sg_" + session, JSON.stringify({idx: idx + 1, status}));
+  if (idx + 1 >= STEPS.length) { finish(); return; }
+  idx++;
+  phase = "rest"; restEnd = performance.now() + (CFG.rest_seconds || 5) * 1000;
+  renderStage();
+}
+function finish() {
+  phase = "done"; emit("session_end", {});
+  const n = status.filter(x => x === "done").length, k = status.filter(x => x === "skip").length;
+  $("doneSummary").textContent = `完成 ${n} 步,跳过 ${k} 步。会话编号:${session}(日志在 wio 的 sagitar_guide/logs/${session}.jsonl)。`;
+  setTimer("完成", "", 100); renderStage();
+  say("全部完成");
+  $("dlgDone").showModal();
+}
+function skipStep() {
+  if (phase !== "ready") return;
+  emit("step_skip", {}); status[idx] = "skip"; advance();
+}
+function prevStep() {
+  if (phase !== "ready" || idx === 0) return;
+  idx--; status[idx] = ""; emit("step_redo", {}); phase = "ready"; setTimer("重做:准备好后点开始", "", 0); renderStage();
+}
+function cancelStep() {
+  if (phase !== "run") return;
+  emit("step_cancel", {}); phase = "ready"; setTimer("已取消,可重新开始", "", 0); renderStage();
+}
+
+/* ---------- 初始化 ---------- */
+async function wakeOn() {
+  try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && session) wakeOn(); });
+
+async function init() {
+  try {
+    CFG = await (await fetch(q("/steps.json"), {cache: "no-store"})).json();
+    STEPS = CFG.steps; CFG.phases.forEach(p => PHASES[p.id] = p);
+    STEPS.forEach(() => status.push(""));
+  } catch (e) { $("title").textContent = "无法载入步骤文件"; setNet(false); return; }
+  renderList();
+  $("title").textContent = "请先完成开始前确认";
+  $("dlgPre").showModal();
+  syncClock();
+}
+const pres = () => [...document.querySelectorAll(".pre")];
+pres().forEach(c => c.addEventListener("change", () => { $("btnPreOk").disabled = !pres().every(x => x.checked); }));
+$("btnPreOk").addEventListener("click", async () => {
+  $("btnPreOk").disabled = true;
+  await syncClock();
+  try {
+    const r = await postJSON("/api/session", {});
+    session = r.session;
+  } catch (e) { $("syncInfo").textContent = "创建会话失败,请检查服务端"; $("btnPreOk").disabled = false; return; }
+  $("pSess").textContent = "会话:" + session; $("pSess").className = "pill ok";
+  emit("preflight_ok", {});
+  $("dlgPre").close(); wakeOn();
+  beep(1, 1); say("开始引导");     // 在用户点击内唤醒音频和语音
+  phase = "rest"; restEnd = performance.now() + 3000; renderStage();
+  tickTimer = setInterval(tick, 100);
+});
+$("btnMain").addEventListener("click", () => { if (phase === "ready") startStep(); else if (phase === "run") endStep(false); else if (phase === "rest") startStepFromRest(); });
+function startStepFromRest() { enterReady(); }
+$("btnSkip").addEventListener("click", skipStep);
+$("btnPrev").addEventListener("click", prevStep);
+$("btnCancel").addEventListener("click", cancelStep);
+$("btnNote").addEventListener("click", () => { $("noteText").value = ""; $("dlgNote").showModal(); });
+$("noteOk").addEventListener("click", () => { const t = $("noteText").value.trim(); if (t) emit("note", {note: t}); $("dlgNote").close(); });
+$("noteCancel").addEventListener("click", () => $("dlgNote").close());
+$("doneClose").addEventListener("click", () => $("dlgDone").close());
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Space" && !["TEXTAREA", "INPUT", "BUTTON"].includes(document.activeElement.tagName) && !document.querySelector("dialog[open]")) {
+    e.preventDefault(); $("btnMain").click();
+  }
+});
+init();
+</script>
+</body>
+</html>
