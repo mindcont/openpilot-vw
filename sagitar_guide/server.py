@@ -179,7 +179,10 @@ def main():
     if a.host not in ("127.0.0.1", "localhost", "::1") and not a.token:
         raise SystemExit("拒绝在非本机地址上无口令监听:请加 --token,或改用 SSH 隧道。")
     srv = ThreadingHTTPServer((a.host, a.port), make_handler(a.token))
-    print(f"listening on http://{a.host}:{a.port}/  logs -> {LOGDIR}")
+    shown = a.host if a.host not in ("0.0.0.0", "::") else "<wio-tailscale-ip>"
+    url = f"http://{shown}:{a.port}/" + (f"?t={a.token}" if a.token else "")
+    print(f"listening on {a.host}:{a.port}  logs -> {LOGDIR}")
+    print(f"访问地址示例: {url}  (用 tailscale ip 替换 <wio-tailscale-ip>)")
     print("boot clock:", "CLOCK_BOOTTIME" if BOOT is not None else "不可用(非 Linux)")
     try:
         srv.serve_forever()
